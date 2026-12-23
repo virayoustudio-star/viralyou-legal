@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIRAL YOU – Czat</title>
+<link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.5 Roboto,system-ui,sans-serif;background:#0b0b10;color:#fff}
+#app{max-width:560px;margin:auto;min-height:100dvh;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#17171d;position:sticky;top:0}
+.bar h1{flex:1;font-size:19px;color:#d4af37;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button,.bar a{background:none;border:1px solid #b8942f;color:#d4af37;border-radius:18px;padding:5px 12px;font-size:14px;cursor:pointer;text-decoration:none}
+.body{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px}
+.logo{width:130px;height:130px;align-self:center}
+input{width:100%;background:#17171d;color:#fff;border:1px solid #333;border-radius:12px;padding:12px;font:inherit}
+input:focus{outline:2px solid #d4af37}
+label.check{display:flex;gap:10px;font-size:14px;align-items:flex-start}
+label.check input{width:auto;margin-top:5px}
+.btn{background:#d4af37;color:#0b0b10;border:0;border-radius:30px;padding:13px;font:700 16px inherit;cursor:pointer}
+.btn:disabled{opacity:.45}
+.link{background:none;border:0;color:#d4af37;cursor:pointer;font:inherit;text-decoration:underline}
+.row{background:#17171d;border-radius:14px;padding:12px 14px;cursor:pointer;display:flex;gap:10px;align-items:center;border:0;color:#fff;font:inherit;text-align:left;width:100%}
+.row div{flex:1;min-width:0}
+.row small{display:block;color:#aaaab3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.muted{color:#aaaab3;text-align:center}
+.msgs{flex:1;display:flex;flex-direction:column;gap:6px;overflow-y:auto;padding:14px}
+.m{max-width:80%;padding:8px 12px;border-radius:14px;background:#17171d;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.m.me{background:#4b391a;align-self:flex-end}
+.m:not(.me){cursor:pointer}
+.send{display:flex;gap:8px;padding:10px;position:sticky;bottom:0;background:#0b0b10}
+.send .btn{padding:0 20px}
+#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:10px;display:none;width:max-content;max-width:90%}
+</style>
+</head>
+<body>
+<div id="app"><p class="muted" style="padding:40px">Ładowanie…</p></div>
+<div id="toast" role="status"></div>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/11.0.2/';
+let A,F;
+try{
+  const [core,a,f]=await Promise.all([import(V+'firebase-app.js'),import(V+'firebase-auth.js'),import(V+'firebase-firestore.js')]);
+  A=a;F=f;
+  const fb=core.initializeApp({apiKey:'AIzaSyAjSEyvql2qdYt1UW59yo2EqSKN_Z0Cclg',authDomain:'viralyou-c2605.firebaseapp.com',projectId:'viralyou-c2605'});
+  run(a.getAuth(fb),f.getFirestore(fb));
+}catch(e){document.getElementById('app').textContent='Nie udało się połączyć z serwerem. Odśwież stronę.';console.error(e)}
+
+function run(auth,db){
+const root=document.getElementById('app');
+let subs=[],view=0,registering=false;
+const stop=()=>{subs.forEach(u=>u());subs=[];view++};
+const h=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(Boolean));return e};
+const btn=(text,fn,cls='btn')=>h('button',{type:'button',textContent:text,className:cls,onclick:fn});
+let timer;
+const toast=t=>{const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(timer);timer=setTimeout(()=>e.style.display='none',3500)};
+const errors={'auth/invalid-credential':'Błędny e-mail lub hasło.','auth/email-already-in-use':'Ten e-mail jest już zajęty.','auth/weak-password':'Hasło musi mieć co najmniej 8 znaków.','auth/invalid-email':'Podaj poprawny e-mail.','auth/network-request-failed':'Brak połączenia z internetem.','auth/too-many-requests':'Za dużo prób. Spróbuj później.','permission-denied':'Brak uprawnień. Ten użytkownik może być zablokowany.'};
+const fail=e=>{console.error(e);toast(errors[e.code]||'Coś poszło nie tak. Spróbuj ponownie.')};
+const bad=/(?<![\p{L}])(fuck|shit|bitch|cunt|kurwa|chuj|pierdol|jebać|hoer|scheiße|fotze|putain|cazzo|mierda|puta)[\p{L}]*/giu;
+const clean=t=>t.replace(bad,'***');
+const me=()=>auth.currentUser.uid;
+const {doc,collection,getDoc,getDocs,setDoc,addDoc,deleteDoc,onSnapshot,query,where,orderBy,limit,startAt,endAt,serverTimestamp:now,writeBatch}=F;
+const screen=(title,actions,...body)=>{root.replaceChildren(h('div',{className:'bar'},h('h1',{textContent:title}),...actions),...body)};
+
+function login(){
+  stop();
+  const name=h('input',{placeholder:'Nazwa wyświetlana',maxLength:40,autocomplete:'nickname'});
+  const email=h('input',{type:'email',placeholder:'E-mail',autocomplete:'email',required:true});
+  const pass=h('input',{type:'password',placeholder:'Hasło',autocomplete:registering?'new-password':'current-password',required:true});
+  const ok=h('input',{type:'checkbox'});
+  const go=h('button',{className:'btn',textContent:registering?'Utwórz konto':'Zaloguj się',disabled:registering});
+  ok.onchange=()=>go.disabled=!ok.checked;
+  const form=h('form',{className:'body',noValidate:true},h('img',{src:'logo.png',alt:'',className:'logo'}),
+    registering&&name,email,pass,
+    registering&&h('label',{className:'check'},ok,h('span',{},'Mam ukończone 18 lat i akceptuję ',h('a',{href:'terms.html',target:'_blank',textContent:'Regulamin',className:'link'}),' oraz ',h('a',{href:'privacy.html',target:'_blank',textContent:'Politykę prywatności',className:'link'}),'.')),
+    go,
+    btn(registering?'Mam już konto':'Utwórz konto',()=>{registering=!registering;login()},'link'),
+    !registering&&btn('Nie pamiętam hasła',async()=>{if(!email.value.includes('@'))return toast('Podaj poprawny e-mail.');try{auth.languageCode='pl';await A.sendPasswordResetEmail(auth,email.value.trim());toast('Wysłaliśmy e-mail do zmiany hasła.')}catch(e){fail(e)}},'link'));
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    const display=clean(name.value.trim()),mail=email.value.trim();
+    if(registering&&!display)return toast('Podaj nazwę wyświetlaną.');
+    if(!mail.includes('@'))return toast('Podaj poprawny e-mail.');
+    if(!pass.value)return toast('Podaj hasło.');
+    if(registering&&(pass.value.length<8||!ok.checked))return toast('Hasło musi mieć co najmniej 8 znaków.');
+    go.disabled=true;
+    try{
+      if(registering){
+        const r=await A.createUserWithEmailAndPassword(auth,mail,pass.value);
+        await A.updateProfile(r.user,{displayName:display});
+        await setDoc(doc(db,'users',r.user.uid),{name:display,nameLower:display.toLowerCase(),createdAt:now(),termsAcceptedAt:now()});
+        registering=false;
+      }else await A.signInWithEmailAndPassword(auth,mail,pass.value);
+    }catch(e){fail(e);go.disabled=false}
+  };
+  screen('VIRAL YOU',[h('a',{href:'./',textContent:'Strona'})],form);
+}
+
+function chats(){
+  stop();
+  const list=h('div',{className:'body'},h('p',{className:'muted',textContent:'Ładowanie…'}));
+  screen('Czat',[btn('Szukaj osób',people,''),btn('Konto',account,'')],list);
+  let docs=null,hidden=new Set(),turn=0;
+  const names={};
+  const draw=async()=>{
+    if(!docs)return;
+    const mine=++turn,here=view;
+    const shown=docs.filter(d=>!d.data().members.some(m=>hidden.has(m))).sort((a,b)=>(b.data().updatedAt?.toMillis()??Infinity)-(a.data().updatedAt?.toMillis()??Infinity));
+    const rows=await Promise.all(shown.map(async d=>{
+      const other=d.data().members.find(m=>m!==me());
+      names[other]??=(await getDoc(doc(db,'users',other))).data()?.name??'Usunięte konto';
+      return h('button',{className:'row',onclick:()=>chat(other,names[other])},h('div',{},h('b',{textContent:names[other]}),h('small',{textContent:clean(d.data().lastMessage??'')})));
+    }));
+    if(mine!==turn||here!==view)return;
+    list.replaceChildren(...(rows.length?rows:[h('p',{className:'muted',textContent:'Nie masz jeszcze rozmów. Kliknij „Szukaj osób”.'})]));
+  };
+  subs.push(onSnapshot(collection(db,'users',me(),'blocked'),s=>{hidden=new Set(s.docs.map(d=>d.id));draw().catch(fail)},fail));
+  subs.push(onSnapshot(query(collection(db,'chats'),where('members','array-contains',me())),s=>{docs=s.docs;draw().catch(fail)},fail));
+}
+
+async function people(){
+  stop();
+  const input=h('input',{placeholder:'Szukaj po nazwie'}),list=h('div',{className:'body'});
+  screen('Szukaj osób',[btn('Wróć',chats,'')],h('div',{className:'body',style:'flex:0'},input),list);
+  let turn=0;
+  const find=async()=>{
+    const mine=++turn,q=input.value.trim().toLowerCase();
+    try{
+      const hidden=new Set((await getDocs(collection(db,'users',me(),'blocked'))).docs.map(d=>d.id));
+      const found=await getDocs(query(collection(db,'users'),orderBy('nameLower'),startAt(q),endAt(q+'\uf8ff'),limit(30)));
+      if(mine!==turn)return;
+      const rows=found.docs.filter(d=>d.id!==me()&&!hidden.has(d.id)).map(d=>h('button',{className:'row',onclick:()=>chat(d.id,d.data().name)},h('div',{},h('b',{textContent:d.data().name}))));
+      list.replaceChildren(...(rows.length?rows:[h('p',{className:'muted',textContent:'Nikogo nie znaleziono.'})]));
+    }catch(e){fail(e)}
+  };
+  input.oninput=find;find();
+}
+
+function chat(other,name){
+  stop();
+  const mine=me(),members=[mine,other].sort(),id=members.join('_'),ref=doc(db,'chats',id);
+  const report=async(messageId=null,text=null)=>{
+    const reason=prompt('Powód zgłoszenia:');
+    if(reason===null)return;
+    try{await addDoc(collection(db,'reports'),{reporter:mine,reported:other,chat:id,messageId,text,reason:reason.trim().slice(0,300),at:now()});toast('Zgłoszenie wysłane.')}catch(e){fail(e)}
+  };
+  const block=async()=>{
+    if(!confirm('Zablokować tego użytkownika?'))return;
+    try{await setDoc(doc(db,'users',mine,'blocked',other),{name,at:now()});chats()}catch(e){fail(e)}
+  };
+  const msgs=h('div',{className:'msgs'}),input=h('input',{placeholder:'Wiadomość',maxLength:1000});
+  const form=h('form',{className:'send'},input,h('button',{className:'btn',textContent:'Wyślij'}));
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    const text=clean(input.value.trim());
+    if(!text)return;
+    input.value='';
+    try{
+      await setDoc(ref,{members,lastMessage:text,updatedAt:now()},{merge:true});
+      await addDoc(collection(ref,'messages'),{from:mine,text,at:now()});
+    }catch(e){input.value=text;fail(e)}
+  };
+  screen(name,[btn('Wróć',chats,''),btn('Zgłoś',()=>report(),''),btn('Zablokuj',block,'')],msgs,form);
+  root.style.height='100dvh';
+  subs.push(()=>root.style.height='');
+  subs.push(onSnapshot(query(collection(ref,'messages'),orderBy('at','desc'),limit(100)),s=>{
+    msgs.replaceChildren(...s.docs.reverse().map(d=>{
+      const m=d.data(),text=clean(m.text??''),own=m.from===mine;
+      return h('div',{className:own?'m me':'m',textContent:text,title:own?'':'Kliknij, aby zgłosić',onclick:own?null:()=>report(d.id,text)});
+    }));
+    msgs.scrollTop=msgs.scrollHeight;
+  },fail));
+}
+
+function account(){
+  stop();
+  const list=h('div',{className:'body',style:'flex:0'});
+  const pass=h('input',{type:'password',placeholder:'Hasło (aby usunąć konto)',autocomplete:'current-password'});
+  const remove=btn('Usuń konto',async()=>{
+    if(!pass.value)return toast('Wpisz hasło.');
+    if(!confirm('To trwale usunie Twoje konto i wiadomości. Kontynuować?'))return;
+    remove.disabled=true;
+    try{
+      const user=auth.currentUser,uid=user.uid;
+      await A.reauthenticateWithCredential(user,A.EmailAuthProvider.credential(user.email,pass.value));
+      stop();
+      for(const c of (await getDocs(query(collection(db,'chats'),where('members','array-contains',uid)))).docs){
+        for(;;){
+          const own=await getDocs(query(collection(c.ref,'messages'),where('from','==',uid),limit(400)));
+          if(own.empty)break;
+          const b=writeBatch(db);own.docs.forEach(m=>b.delete(m.ref));await b.commit();
+        }
+        await deleteDoc(c.ref);
+      }
+      for(const b of (await getDocs(collection(db,'users',uid,'blocked'))).docs)await deleteDoc(b.ref);
+      await deleteDoc(doc(db,'users',uid));
+      await A.deleteUser(user);
+      toast('Konto usunięte.');
+    }catch(e){fail(e);remove.disabled=false}
+  });
+  screen('Konto',[btn('Wróć',chats,'')],h('div',{className:'body',style:'flex:0'},h('p',{textContent:auth.currentUser.email}),btn('Wyloguj się',()=>A.signOut(auth)),pass,remove,h('p',{className:'muted',textContent:'Zablokowani użytkownicy'})),list);
+  subs.push(onSnapshot(collection(db,'users',me(),'blocked'),s=>{
+    list.replaceChildren(...s.docs.map(d=>h('div',{className:'row'},h('div',{textContent:d.data().name??d.id}),btn('Odblokuj',()=>deleteDoc(d.ref).catch(fail),'link'))));
+  },fail));
+}
+
+A.onAuthStateChanged(auth,async user=>{
+  if(!user)return login();
+  chats();
+  if(user.displayName&&!registering){
+    try{const r=doc(db,'users',user.uid);if(!(await getDoc(r)).exists())await setDoc(r,{name:user.displayName,nameLower:user.displayName.toLowerCase(),createdAt:now()})}catch(e){console.error(e)}
+  }
+});
+}
+</script>
+</body>
+</html>
