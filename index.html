@@ -1,9 +1,59 @@
 <!DOCTYPE html>
-<html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VIRAL YOU – Let's Meet</title><body style="font:17px/1.6 sans-serif;max-width:640px;margin:auto;padding:24px;background:#000;color:#eee;text-align:center">
-<style>a{color:#d4af37}</style>
-<h1 style="color:#d4af37">VIRAL YOU – Let's Meet</h1>
-<p>Aplikacja społecznościowa do poznawania ludzi i rozmów, dla osób 18+.</p>
-<p lang="en">A social app for meeting people and chatting, for ages 18+.</p>
-<p>Pomoc i kontakt / Support: <a href="mailto:virayoustudio@gmail.com">virayoustudio@gmail.com</a></p>
-<p><a href="privacy.html">Polityka prywatności / Privacy Policy</a><br><a href="terms.html">Regulamin / Terms of Use</a></p>
-</body></html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VIRAL YOU – Let's Meet</title>
+<link rel="icon" href="logo.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.55 Roboto,system-ui,sans-serif;background:#0b0b10;color:#fff}
+.app{max-width:460px;margin:auto;padding:20px 18px 110px}
+header{text-align:center;padding:18px 0 8px}
+header img{width:190px;height:190px}
+h1{color:#d4af37;font-size:34px;letter-spacing:4px;margin-top:8px}
+.sub{color:#aaaab3}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.chips span{border:1px solid #b8942f;border-radius:8px;padding:5px 14px;font-weight:600;font-size:14px}
+.chips span:first-child{background:#d4af37;color:#0b0b10}
+.card{background:#17171d;border-radius:16px;padding:18px;margin-bottom:14px}
+.card h2{color:#d4af37;font-size:18px;margin-bottom:4px}
+.card p{color:#aaaab3}
+.btn{display:block;text-align:center;text-decoration:none;border-radius:30px;padding:13px;margin-top:10px;font-weight:700;background:#d4af37;color:#0b0b10}
+.btn.line{background:none;border:1px solid #b8942f;color:#d4af37}
+footer{text-align:center;color:#aaaab3;font-size:13px;margin-top:20px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#17171d;display:flex;justify-content:center}
+nav a{flex:1;max-width:115px;text-align:center;color:#fff;text-decoration:none;font-size:12px;padding:10px 0 12px}
+nav b{display:block;font-size:20px;line-height:30px;width:56px;margin:0 auto 2px;border-radius:16px;font-weight:400;color:#d4af37}
+nav a:first-child b{background:#4b391a}
+</style>
+</head>
+<body>
+<main class="app">
+<header id="start">
+<img src="logo.png" alt="VIRAL YOU">
+<h1>VIRAL YOU</h1>
+<p class="sub">Let's Meet</p>
+</header>
+<div class="chips"><span>Odkrywaj</span><span>Twórz</span><span>Czat</span><span>18+</span></div>
+<section id="about">
+<div class="card"><h2>Odkrywaj</h2><p>Przeglądaj filmy i zdjęcia w ciemnym, złotym stylu.<br><span lang="en">Browse videos and photos.</span></p></div>
+<div class="card"><h2>Twórz</h2><p>Dodawaj własne zdjęcia i filmy oraz ustaw swój profil. Na razie zostają na Twoim urządzeniu.<br><span lang="en">Add your own media. For now it stays on your device.</span></p></div>
+<div class="card"><h2>Czat</h2><p>Rozmawiaj z innymi. W każdej chwili możesz zgłosić lub zablokować użytkownika.<br><span lang="en">Chat, report and block.</span></p></div>
+</section>
+<section id="help" class="card">
+<h2>Pomoc i kontakt / Support</h2>
+<p>virayoustudio@gmail.com</p>
+<a class="btn" href="mailto:virayoustudio@gmail.com">Napisz do nas</a>
+<a class="btn line" href="privacy.html">Polityka prywatności / Privacy</a>
+<a class="btn line" href="terms.html">Regulamin / Terms</a>
+</section>
+<footer>© 2026 Viral You Studio</footer>
+</main>
+<nav>
+<a href="#start"><b>⌂</b>Start</a>
+<a href="#about"><b>✦</b>O aplikacji</a>
+<a href="#help"><b>✉</b>Pomoc</a>
+</nav>
+</body>
+</html>
